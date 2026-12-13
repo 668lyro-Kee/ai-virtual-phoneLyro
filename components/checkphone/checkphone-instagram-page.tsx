@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { CheckPhoneBilingualText } from "@/components/checkphone/checkphone-bilingual-text";
 import { CheckPhoneDebugErrorCard } from "@/components/checkphone/checkphone-debug-error-card";
+import { CheckPhoneImageCover, useCheckPhoneImageSnapshotUpdates } from "@/components/checkphone/checkphone-image-cover";
 import { ConfirmDialog } from "@/components/ui";
 import type { Character } from "@/lib/character-types";
 import type {
@@ -25,6 +26,7 @@ import type {
   CheckPhoneSnapshot,
 } from "@/lib/checkphone-config";
 import { generateCheckPhoneInstagram } from "@/lib/checkphone-engine";
+import { enqueueInstagramImages } from "@/lib/checkphone-image-generation";
 import { clearPhoneSnapshot, loadPhoneSnapshot, savePhoneSnapshot } from "@/lib/checkphone-storage";
 
 type CheckPhoneInstagramPageProps = {
@@ -84,6 +86,8 @@ export function CheckPhoneInstagramPage({ character, onBack }: CheckPhoneInstagr
   const [debugNormalizeError, setDebugNormalizeError] = useState<string | null>(null);
   const [confirmClearOpen, setConfirmClearOpen] = useState(false);
 
+  useCheckPhoneImageSnapshotUpdates(character.id, "instagram", setSnapshot);
+
   useEffect(() => {
     let cancelled = false;
     setLoaded(false);
@@ -107,6 +111,10 @@ export function CheckPhoneInstagramPage({ character, onBack }: CheckPhoneInstagr
       cancelled = true;
     };
   }, [character.id]);
+
+  useEffect(() => {
+    if (!loading && snapshot?.characterId === character.id) enqueueInstagramImages(snapshot);
+  }, [character.id, loading, snapshot]);
 
   async function handleRefresh() {
     if (loading) return;
@@ -140,6 +148,7 @@ export function CheckPhoneInstagramPage({ character, onBack }: CheckPhoneInstagr
       };
       await savePhoneSnapshot(nextSnapshot);
       setSnapshot(nextSnapshot);
+      enqueueInstagramImages(nextSnapshot);
       setSelectedPostId(null);
       setCommentSheetPostId(null);
       setSelectedHighlightId(null);
@@ -292,7 +301,9 @@ export function CheckPhoneInstagramPage({ character, onBack }: CheckPhoneInstagr
             <div className="cp-instagram-grid">
               {posts.map((post) => (
                 <button key={post.id} type="button" className="cp-instagram-tile" onClick={() => setSelectedPostId(post.id)}>
-                  <div className="cp-instagram-tile-cover">{post.coverIcon}</div>
+                  <CheckPhoneImageCover image={post} alt={post.imageDescription || post.caption} className="cp-instagram-tile-cover" pendingLabel="生图中…">
+                    {post.coverIcon}
+                  </CheckPhoneImageCover>
                   <span className="cp-instagram-tile-caption">{post.imageDescription || post.location || ""}</span>
                 </button>
               ))}
@@ -314,10 +325,10 @@ export function CheckPhoneInstagramPage({ character, onBack }: CheckPhoneInstagr
                   </div>
                   <MoreHorizontal size={19} strokeWidth={2.2} />
                 </div>
-                <div className="cp-instagram-post-visual">
+                <CheckPhoneImageCover image={post} alt={post.imageDescription || post.caption} className="cp-instagram-post-visual" pendingLabel="生图中…">
                   <span className="cp-instagram-post-icon">{post.coverIcon}</span>
                   {post.imageDescription ? <span className="cp-instagram-post-description">{post.imageDescription}</span> : null}
-                </div>
+                </CheckPhoneImageCover>
                 <div className="cp-instagram-post-actions">
                   <button type="button" aria-label="Like"><Heart size={23} strokeWidth={2.25} /><span>{formatCount(post.likeCount)}</span></button>
                   <button type="button" onClick={() => setCommentSheetPostId(post.id)} aria-label="Comments"><MessageCircle size={23} strokeWidth={2.25} /><span>{formatCount(post.commentCount)}</span></button>

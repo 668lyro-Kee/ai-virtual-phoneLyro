@@ -7066,6 +7066,7 @@ function parseXiaohongshuNoteFields(
     authorName: fields["作者"] || "",
     title: fields["标题"] || "",
     body: fields["正文"] || "",
+    ...(fields["图片描述"] ? { imageDescription: fields["图片描述"] } : {}),
     ...(fields["视频描述"] ? { videoDescription: fields["视频描述"] } : {}),
     coverIcon: fields["图标"] || "",
     tone: deriveXiaohongshuTone(index),
@@ -7231,6 +7232,7 @@ function normalizeXiaohongshuPayload(payload: unknown, characterName = ""): Chec
     const authorName = typeof note.authorName === "string" ? note.authorName.trim() : "";
     const title = typeof note.title === "string" ? note.title.trim() : "";
     const body = typeof note.body === "string" ? note.body.trim() : "";
+    const imageDescription = typeof note.imageDescription === "string" ? note.imageDescription.trim() : "";
     const videoDescription =
       typeof note.videoDescription === "string" ? note.videoDescription.trim() : "";
     const coverIcon = typeof note.coverIcon === "string" ? note.coverIcon.trim() : "";
@@ -7268,6 +7270,7 @@ function normalizeXiaohongshuPayload(payload: unknown, characterName = ""): Chec
       authorName,
       title,
       body,
+      ...(imageDescription ? { imageDescription } : {}),
       ...(videoDescription ? { videoDescription } : {}),
       coverIcon,
       tone: normalizedTone,

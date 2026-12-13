@@ -187,14 +187,39 @@ export async function loadPhoneSnapshot<AppPayload = unknown>(
   return null;
 }
 
-export async function savePhoneSnapshot<AppPayload = unknown>(snapshot: CheckPhoneSnapshot<AppPayload>): Promise<void> {
+export async function savePhoneSnapshot<AppPayload = unknown>(
+  snapshot: CheckPhoneSnapshot<AppPayload>,
+  options?: {
+    recordProjectionEvent?: boolean;
+    updatePayload?: (current: AppPayload) => AppPayload | null;
+  },
+): Promise<CheckPhoneSnapshot<AppPayload> | null> {
+  const updatePayload = options?.updatePayload;
+  if (updatePayload) {
+    const saved = await db.transaction("rw", db.snapshots, async () => {
+      const current = await db.snapshots.get(snapshot.id) as CheckPhoneSnapshot<AppPayload> | undefined;
+      if (!current || current.updatedAt !== snapshot.updatedAt) return null;
+      const payload = updatePayload(current.payload);
+      if (payload === null) return null;
+      const next = { ...current, payload };
+      await db.snapshots.put(next);
+      return next;
+    });
+    if (saved && snapshotCache.get(snapshot.id)?.updatedAt === snapshot.updatedAt) {
+      snapshotCache.set(saved.id, saved);
+      if (options?.recordProjectionEvent !== false) recordCheckPhoneSnapshotEvent(saved);
+    }
+    return saved;
+  }
+
   snapshotCache.set(snapshot.id, snapshot as CheckPhoneSnapshot);
   try {
     await db.snapshots.put(snapshot as CheckPhoneSnapshot);
   } catch (error) {
     console.warn("[CheckPhoneStorage] save snapshot error:", error);
   }
-  recordCheckPhoneSnapshotEvent(snapshot as CheckPhoneSnapshot);
+  if (options?.recordProjectionEvent !== false) recordCheckPhoneSnapshotEvent(snapshot);
+  return snapshot;
 }
 
 export async function clearPhoneSnapshot(characterId: string, appId: CheckPhoneAppId): Promise<void> {
