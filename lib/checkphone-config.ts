@@ -654,7 +654,13 @@ export type CheckPhoneInstagramComment = {
   likeCount?: number;
 };
 
-export type CheckPhoneInstagramPost = {
+export type CheckPhoneImageFields = {
+  imageAssetId?: string;
+  imageGenerationStatus?: "pending" | "failed" | "generated";
+  imageGenerationError?: string;
+};
+
+export type CheckPhoneInstagramPost = CheckPhoneImageFields & {
   id: string;
   coverIcon: string;
   imageDescription?: string;
@@ -842,11 +848,12 @@ export type CheckPhoneXiaohongshuComment = {
   replyToCommentId?: string;
 };
 
-export type CheckPhoneXiaohongshuNote = {
+export type CheckPhoneXiaohongshuNote = CheckPhoneImageFields & {
   id: string;
   authorName: string;
   title: string;
   body: string;
+  imageDescription?: string;
   videoDescription?: string;
   coverIcon: string;
   tone: CheckPhoneXiaohongshuTone;

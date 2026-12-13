@@ -6216,6 +6216,36 @@
   cursor: pointer;
 }
 
+.cp-checkphone-generated-image {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.cp-checkphone-image-status {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 2;
+  padding: 3px 7px;
+  border-radius: 999px;
+  background: rgba(24, 24, 28, 0.8);
+  color: #fff;
+  font-size: calc(10px * var(--app-text-scale, 1));
+  font-weight: 550;
+  line-height: 1.25;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.cp-xhs-cover--video.cp-checkphone-image-cover--ready::after,
+.cp-xhs-video-frame.cp-checkphone-image-cover--ready::before {
+  content: none;
+}
+
 .cp-xhs-cover {
   position: relative;
   min-height: 160px; /* 基础高度 */

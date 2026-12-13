@@ -6,15 +6,16 @@ import { ChevronDown, ChevronLeft, CirclePlus, Eraser, Heart, House, MessageCirc
 import { CheckPhoneBilingualText } from "@/components/checkphone/checkphone-bilingual-text";
 import { ConfirmDialog } from "@/components/ui";
 import { CheckPhoneDebugErrorCard } from "@/components/checkphone/checkphone-debug-error-card";
+import { CheckPhoneImageCover, useCheckPhoneImageSnapshotUpdates } from "@/components/checkphone/checkphone-image-cover";
 import type { Character } from "@/lib/character-types";
 import type {
   CheckPhoneSnapshot,
   CheckPhoneXiaohongshuNote,
   CheckPhoneXiaohongshuPayload,
   CheckPhoneXiaohongshuThread,
-  CheckPhoneXiaohongshuTone,
 } from "@/lib/checkphone-config";
 import { generateCheckPhoneXiaohongshu } from "@/lib/checkphone-engine";
+import { enqueueXiaohongshuImages } from "@/lib/checkphone-image-generation";
 import { clearPhoneSnapshot, loadPhoneSnapshot, savePhoneSnapshot } from "@/lib/checkphone-storage";
 import { normalizeBilingualTextInput, splitBilingualText } from "@/lib/bilingual-text";
 import { kvGet, kvSet } from "@/lib/kv-db";
@@ -149,20 +150,20 @@ function isThreadVisibleUnread(thread: CheckPhoneXiaohongshuThread, readThreadId
   return isThreadUnread(thread) && !readThreadIds.has(thread.id);
 }
 
-function XiaohongshuCover({ icon, tone, large = false }: { icon: string; tone: CheckPhoneXiaohongshuTone; large?: boolean }) {
+function XiaohongshuCover({ note, large = false }: { note: CheckPhoneXiaohongshuNote; large?: boolean }) {
   return (
-    <div className={`cp-xhs-cover cp-xhs-cover--${tone} ${large ? "cp-xhs-cover--large" : ""}`}>
-      <span className={`cp-xhs-cover-icon ${large ? "cp-xhs-cover-icon--large" : ""}`}>{icon}</span>
-    </div>
+    <CheckPhoneImageCover image={note} alt={note.imageDescription || note.title} className={`cp-xhs-cover cp-xhs-cover--${note.tone}${large ? " cp-xhs-cover--large" : ""}`} pendingLabel="图片生成中…">
+      <span className={`cp-xhs-cover-icon ${large ? "cp-xhs-cover-icon--large" : ""}`}>{note.coverIcon}</span>
+    </CheckPhoneImageCover>
   );
 }
 
-function XiaohongshuVideoCover({ note, large = false }: { note: CheckPhoneXiaohongshuNote; large?: boolean }) {
+function XiaohongshuVideoCover({ note }: { note: CheckPhoneXiaohongshuNote }) {
   const videoText = note.videoDescription?.trim() || "";
   return (
-    <div className={`cp-xhs-cover cp-xhs-cover--video cp-xhs-cover--${note.tone} ${large ? "cp-xhs-cover--large" : ""}`}>
-      {videoText ? <span><CheckPhoneBilingualText text={videoText} tone="light" /></span> : null}
-    </div>
+    <CheckPhoneImageCover image={note} alt={note.imageDescription || videoText || note.title} className={`cp-xhs-cover cp-xhs-cover--video cp-xhs-cover--${note.tone}`} pendingLabel="图片生成中…">
+      <span>{videoText ? <CheckPhoneBilingualText text={videoText} tone="light" /> : note.coverIcon}</span>
+    </CheckPhoneImageCover>
   );
 }
 
@@ -336,7 +337,7 @@ function XiaohongshuNoteCard({
       {isVideo ? (
         <XiaohongshuVideoCover note={note} />
       ) : (
-        <XiaohongshuCover icon={note.coverIcon} tone={note.tone} />
+        <XiaohongshuCover note={note} />
       )}
       <div className="cp-xhs-note-body">
         <strong><CheckPhoneBilingualText text={note.title} tone="xiaohongshu" /></strong>
@@ -382,6 +383,8 @@ export function CheckPhoneXiaohongshuPage({ character, onBack }: CheckPhoneXiaoh
   const [videoCaptionCanExpand, setVideoCaptionCanExpand] = useState(false);
   const [collapsedVideoCaption, setCollapsedVideoCaption] = useState("");
   const videoCaptionMeasureRef = useRef<HTMLDivElement | null>(null);
+
+  useCheckPhoneImageSnapshotUpdates(character.id, "xiaohongshu", setSnapshot);
 
   useEffect(() => {
     setProfileTopbarVisible(false);
@@ -431,6 +434,13 @@ export function CheckPhoneXiaohongshuPage({ character, onBack }: CheckPhoneXiaoh
       cancelled = true;
     };
   }, [character.id]);
+
+  useEffect(() => {
+    if (loading || snapshot?.characterId !== character.id) return;
+    if (selectedTab === "home") enqueueXiaohongshuImages(snapshot, "homeNotes");
+    if (selectedTab === "video") enqueueXiaohongshuImages(snapshot, "videoNotes");
+    if (selectedTab === "profile") enqueueXiaohongshuImages(snapshot, "myNotes");
+  }, [character.id, loading, selectedTab, snapshot]);
 
   async function handleRefresh() {
     if (loading) return;
@@ -790,11 +800,11 @@ export function CheckPhoneXiaohongshuPage({ character, onBack }: CheckPhoneXiaoh
     return (
       <div className={`cp-xhs-video-moving-layer${preview ? " cp-xhs-video-moving-layer--preview" : ""}`} style={style}>
         <main className="cp-xhs-video-stage">
-          <div className={`cp-xhs-video-frame cp-xhs-cover--${note.tone}`}>
-            {note.videoDescription?.trim() ? (
-              <div className="cp-xhs-video-frame-text"><CheckPhoneBilingualText text={note.videoDescription.trim()} tone="light" /></div>
-            ) : null}
-          </div>
+          <CheckPhoneImageCover image={note} alt={note.imageDescription || note.videoDescription || note.title} className={`cp-xhs-video-frame cp-xhs-cover--${note.tone}`} pendingLabel="图片生成中…">
+            <div className="cp-xhs-video-frame-text">
+              {note.videoDescription?.trim() ? <CheckPhoneBilingualText text={note.videoDescription.trim()} tone="light" /> : note.coverIcon}
+            </div>
+          </CheckPhoneImageCover>
 
           <section className="cp-xhs-video-meta">
             <div className="cp-xhs-video-author-row">
@@ -1193,7 +1203,7 @@ export function CheckPhoneXiaohongshuPage({ character, onBack }: CheckPhoneXiaoh
               </button>
             </div>
             <article className="cp-xhs-note-detail">
-              <XiaohongshuCover icon={activeNote.coverIcon} tone={activeNote.tone} large />
+              <XiaohongshuCover note={activeNote} large />
               <div className="cp-xhs-note-detail-card">
                 <h3><CheckPhoneBilingualText text={activeNote.title} tone="xiaohongshu" /></h3>
                 <p className="cp-xhs-note-detail-body"><CheckPhoneBilingualText text={activeNote.body} tone="xiaohongshu" /></p>
